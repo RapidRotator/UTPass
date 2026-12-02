@@ -88,6 +88,29 @@ public:
      */
     Q_INVOKABLE bool fileExists(QUrl path);
 
+    /**
+     * @brief Computes the current one-time password for a password file line.
+     *
+     * @param line A line holding an `otpauth://totp/...` URI, optionally after
+     *        a field prefix such as `otp:`.
+     * @return The current TOTP code, or an empty string if the line holds no
+     *         valid TOTP URI.
+     */
+    Q_INVOKABLE QString totp(QString line);
+
+    /**
+     * @brief Tells whether a password file line holds an otpauth://totp URI.
+     */
+    Q_INVOKABLE bool isTotp(QString line);
+
+    /**
+     * @brief Returns the account name (issuer or label) of the TOTP URI in a line.
+     *
+     * @return The name, or an empty string if the line holds no TOTP URI or the
+     *         URI has no issuer or label.
+     */
+    Q_INVOKABLE QString totpName(QString line);
+
 };
 
 #endif

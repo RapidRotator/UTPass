@@ -1,6 +1,7 @@
 import Lomiri.Components 1.3
 import Lomiri.Components.Popups 1.3
 import QtQuick 2.4
+import Utils 1.0
 import "../components/passfields.js" as PassFields
 import "headers"
 
@@ -19,6 +20,11 @@ Page {
                 var object = component.createObject(container);
                 object.text = text_split[i];
                 object.copyValue = PassFields.copyValue(text_split[i], i);
+                if (Utils.isTotp(text_split[i])) {
+                    // Do not show the TOTP secret on screen
+                    var name = Utils.totpName(text_split[i]);
+                    object.displayText = name ? i18n.tr("One-time password (%1)").arg(name) : i18n.tr("One-time password");
+                }
             }
         }
     }
