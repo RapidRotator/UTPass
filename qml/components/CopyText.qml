@@ -1,11 +1,13 @@
 import "../styles"
 import Lomiri.Components 1.3
 import QtQuick 2.4
+import Utils 1.0
 
 Item {
     id: copyText
 
     property string text
+    property string displayText: text
     property bool commonBorder: true
     property int lBorderwidth: 0
     property int rBorderwidth: 0
@@ -22,7 +24,7 @@ Item {
         color: theme.palette.normal.background
 
         Text {
-            text: copyText.text
+            text: copyText.displayText
             anchors.left: parent.left
             anchors.leftMargin: units.gu(2)
             anchors.verticalCenter: parent.verticalCenter
@@ -45,7 +47,9 @@ Item {
             }
             onClicked: {
                 var mimeData = Clipboard.newData();
-                mimeData.text = copyText.text;
+                // For an otpauth://totp line, copy the current one-time password.
+                var otp = Utils.totp(copyText.text);
+                mimeData.text = otp ? otp : copyText.text;
                 Clipboard.push(mimeData);
             }
             onReleased: {

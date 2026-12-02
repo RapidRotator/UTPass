@@ -1,7 +1,10 @@
 #include <QDir>
 #include <QSemaphore>
 
+#include <QDateTime>
+
 #include "jobs/unzipjob.h"
+#include "totp.h"
 #include "utils.h"
 
 
@@ -65,3 +68,21 @@ bool Utils::fileExists(QUrl path)
     return ret;
 }
 
+QString Utils::totp(QString line)
+{
+    const QString uri = Totp::uriFromLine(line);
+    if (uri.isEmpty())
+        return QString();
+    return Totp::code(uri, QDateTime::currentSecsSinceEpoch());
+}
+
+bool Utils::isTotp(QString line)
+{
+    return !Totp::uriFromLine(line).isEmpty();
+}
+
+QString Utils::totpName(QString line)
+{
+    const QString uri = Totp::uriFromLine(line);
+    return uri.isEmpty() ? QString() : Totp::name(uri);
+}
