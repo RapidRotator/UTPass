@@ -1,4 +1,6 @@
 #include <QUrl>
+#include <QDateTime>
+#include <QGuiApplication>
 #include <QtCore/QStandardPaths>
 #include <QtCore/QDir>
 #include <QDirIterator>
@@ -26,6 +28,15 @@ Pass::Pass():
     this->initPasswordStore();
     QObject::connect(this, &Pass::responsePassphraseDialogPropagate,
                      &UTPassphraseProvider::instance(), &UTPassphraseProvider::handleResponse);
+
+    // Forget remembered passphrases when the app was away (screen off, other
+    // app in front) for longer than the grace period.
+    if (auto *app = qobject_cast<QGuiApplication *>(QCoreApplication::instance())) {
+        QObject::connect(app, &QGuiApplication::applicationStateChanged, this, [](Qt::ApplicationState state) {
+            UTPassphraseProvider::instance().cache().applicationStateChanged(
+                state == Qt::ApplicationActive, QDateTime::currentMSecsSinceEpoch());
+        });
+    }
 }
 
 void Pass::initialize(QObject *window)
@@ -109,6 +120,7 @@ bool Pass::show(QUrl url)
 void Pass::slotShowError(rnp_result_t err)
 {
     qInfo() << "[Pass] Show Failed";
+    UTPassphraseProvider::instance().cache().reject();
     emit showFailed((int) rnpErrorToErrorCodeShow(err), rnp_result_to_string(err));
     this->m_sem->release(1);
 }
@@ -117,6 +129,7 @@ void Pass::slotShowError(rnp_result_t err)
 void Pass::slotShowSucceed(QString encrypted_file_path, QString plain_text)
 {
     qDebug() << "[Pass] Show Succeed";
+    UTPassphraseProvider::instance().cache().commit();
     QFileInfo file_info(encrypted_file_path);
     emit showSucceed(file_info.completeBaseName(), plain_text);
     this->m_sem->release(1);
@@ -175,6 +188,7 @@ void Pass::slotDeleteGPGKeyError(rnp_result_t err)
 void Pass::slotDeleteGPGKeySucceed()
 {
     qInfo() << "[Pass] Delete GPG key Succesfull";
+    UTPassphraseProvider::instance().cache().clear();
     emit deleteGPGKeySucceed();
     this->m_sem->release(1);
 }
