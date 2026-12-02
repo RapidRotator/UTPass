@@ -8,8 +8,11 @@
 #include <QQmlProperty>
 #include <QEventLoop>
 #include <QSemaphore>
+#include <cstring>
+#include "passphrasecache.h"
 extern "C" {
 #include <rnp/rnp.h>
+#include <rnp/rnp_err.h>
 }
 
 /**
@@ -74,6 +77,22 @@ private:
     std::unique_ptr<QSemaphore> m_sem; /**< Semaphore for managing access to the passphrase entry process. */
     QString m_passphrase; /**< The passphrase provided by the user. */
     bool m_canceled; /**< Flag indicating whether the passphrase operation was canceled. */
+    PassphraseCache m_cache; /**< Passphrases remembered while the app is in use. */
+
+    /**
+     * @brief Returns the key id used to remember a passphrase, or an empty string.
+     */
+    static QString keyIdOf(rnp_key_handle_t key)
+    {
+        if (!key)
+            return QString();
+        char *keyid = nullptr;
+        if (rnp_key_get_keyid(key, &keyid) != RNP_SUCCESS || !keyid)
+            return QString();
+        QString id = QString::fromLatin1(keyid);
+        rnp_buffer_destroy(keyid);
+        return id;
+    }
 
 public:
     ~UTPassphraseProvider() = default;
@@ -133,6 +152,12 @@ public:
     {
         qDebug() << "[UTPassphraseProvider] Call the getPassphrase";
 
+        const QString keyId = keyIdOf(key);
+        if (!keyId.isEmpty() && UTPassphraseProvider::instance().m_cache.copyTo(keyId, buf, buf_len)) {
+            qDebug() << "[UTPassphraseProvider] Using remembered passphrase";
+            return true;
+        }
+
         if (!UTPassphraseProvider::instance().m_window) {
             qWarning() << "[UTPassphraseProvider] Aborting : window is not set";
             return false;
@@ -162,8 +187,14 @@ public:
 
         qDebug() << "[UTPassphraseProvider] Prepare Returns";
         auto ret = false;
-        if (!UTPassphraseProvider::instance().m_canceled) {
-            strncpy(buf, UTPassphraseProvider::instance().m_passphrase.toLocal8Bit().data(), buf_len);
+        if (!UTPassphraseProvider::instance().m_canceled && buf_len > 0) {
+            QByteArray passphrase = UTPassphraseProvider::instance().m_passphrase.toLocal8Bit();
+            size_t len = qMin(size_t(passphrase.size()), buf_len - 1);
+            std::memcpy(buf, passphrase.constData(), len);
+            buf[len] = '\0';
+            if (!keyId.isEmpty())
+                UTPassphraseProvider::instance().m_cache.addPending(keyId, passphrase);
+            passphrase.fill('\0');
             ret = true;
         };
 
@@ -184,6 +215,14 @@ public:
     void setWindow(QObject* window)
     {
         this->m_window = window;
+    }
+
+    /**
+     * @brief The passphrases remembered while the app is in use.
+     */
+    PassphraseCache &cache()
+    {
+        return this->m_cache;
     }
 };
 
