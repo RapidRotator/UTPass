@@ -36,7 +36,6 @@ Files have the correct format for UTPass to import them and work as intended. It
 
 The passphrase of your GPG key is asked for the first time a password is shown. After it has decrypted a password successfully, UTPass keeps it in memory and does not ask for it again while the app is in use. It is never written to disk. The passphrase is forgotten, and asked for again, when the app is restarted or when the app has been in the background or the screen has been off for more than a minute. A short trip to another app, for example to paste a password, keeps it.
 
-
 ## Build & Tests
 
 Initialize the library sources and build them before building the app. For an
