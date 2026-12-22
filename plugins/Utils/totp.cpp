@@ -13,12 +13,21 @@ bool base32Decode(const QString &input, QByteArray &out)
     out.clear();
     quint32 buffer = 0;
     int bits = 0;
+    int symbols = 0;
+    int padding = 0;
     for (QChar c : input.toUpper()) {
-        if (c == ' ' || c == '-' || c == '=')
+        if (c == ' ' || c == '-')
             continue;
+        if (c == '=') {
+            ++padding;
+            continue;
+        }
+        if (padding)
+            return false;
         int value = alphabet.indexOf(c);
         if (value < 0)
             return false;
+        ++symbols;
         buffer = (buffer << 5) | quint32(value);
         bits += 5;
         if (bits >= 8) {
@@ -26,6 +35,13 @@ bool base32Decode(const QString &input, QByteArray &out)
             out.append(char((buffer >> bits) & 0xff));
         }
     }
+    const int remainder = symbols % 8;
+    if (remainder != 0 && remainder != 2 && remainder != 4 && remainder != 5 && remainder != 7)
+        return false;
+    if (padding && (remainder == 0 || padding != 8 - remainder))
+        return false;
+    if (bits && (buffer & ((1u << bits) - 1)))
+        return false;
     return !out.isEmpty();
 }
 
@@ -57,16 +73,23 @@ QString Totp::name(const QString &uri)
     return label.trimmed();
 }
 
-QString Totp::code(const QString &uri, qint64 unixTime)
+QString Totp::code(const QString &uri, qint64 unixTime, Error *error)
 {
+    if (error)
+        *error = Error::None;
+    auto fail = [error](Error reason) {
+        if (error)
+            *error = reason;
+        return QString();
+    };
     QUrl url(uri);
     if (!url.isValid() || url.scheme().toLower() != "otpauth" || url.host().toLower() != "totp")
-        return QString();
+        return fail(Error::InvalidUri);
 
     QUrlQuery query(url);
     QByteArray key;
     if (!base32Decode(query.queryItemValue("secret", QUrl::FullyDecoded), key))
-        return QString();
+        return fail(Error::InvalidSecret);
 
     QCryptographicHash::Algorithm algorithm = QCryptographicHash::Sha1;
     const QString algorithmName = query.queryItemValue("algorithm").toUpper();
@@ -75,15 +98,17 @@ QString Totp::code(const QString &uri, qint64 unixTime)
     else if (algorithmName == "SHA512")
         algorithm = QCryptographicHash::Sha512;
     else if (!algorithmName.isEmpty() && algorithmName != "SHA1")
-        return QString();
+        return fail(Error::InvalidAlgorithm);
 
     bool ok = true;
     int digits = query.hasQueryItem("digits") ? query.queryItemValue("digits").toInt(&ok) : 6;
     if (!ok || digits < 6 || digits > 8)
-        return QString();
+        return fail(Error::InvalidDigits);
     int period = query.hasQueryItem("period") ? query.queryItemValue("period").toInt(&ok) : 30;
-    if (!ok || period <= 0 || unixTime < 0)
-        return QString();
+    if (!ok || period <= 0)
+        return fail(Error::InvalidPeriod);
+    if (unixTime < 0)
+        return fail(Error::InvalidTime);
 
     quint64 counter = quint64(unixTime) / quint64(period);
     QByteArray message(8, 0);

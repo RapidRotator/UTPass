@@ -18,6 +18,8 @@ private slots:
     void uriFromLine();
     void name();
     void invalid();
+    void errors();
+    void base32Validation();
 };
 
 void TotpTest::rfc6238_data()
@@ -95,6 +97,42 @@ void TotpTest::invalid()
     QCOMPARE(Totp::code("otpauth://totp/Example?secret=" + SHA1_SECRET + "&digits=5", 59), QString());
     QCOMPARE(Totp::code("otpauth://totp/Example?secret=" + SHA1_SECRET + "&period=0", 59), QString());
     QCOMPARE(Totp::code("https://totp/Example?secret=" + SHA1_SECRET, 59), QString());
+}
+
+void TotpTest::errors()
+{
+    Totp::Error error = Totp::Error::None;
+    Totp::code("https://totp/Example", 59, &error);
+    QCOMPARE(error, Totp::Error::InvalidUri);
+    Totp::code("otpauth://totp/Example", 59, &error);
+    QCOMPARE(error, Totp::Error::InvalidSecret);
+    Totp::code("otpauth://totp/Example?secret=" + SHA1_SECRET + "&algorithm=MD5", 59, &error);
+    QCOMPARE(error, Totp::Error::InvalidAlgorithm);
+    Totp::code("otpauth://totp/Example?secret=" + SHA1_SECRET + "&digits=5", 59, &error);
+    QCOMPARE(error, Totp::Error::InvalidDigits);
+    Totp::code("otpauth://totp/Example?secret=" + SHA1_SECRET + "&period=0", 59, &error);
+    QCOMPARE(error, Totp::Error::InvalidPeriod);
+    Totp::code("otpauth://totp/Example?secret=" + SHA1_SECRET, -1, &error);
+    QCOMPARE(error, Totp::Error::InvalidTime);
+    QCOMPARE(Totp::code("otpauth://totp/Example?secret=" + SHA1_SECRET, 59, &error), QString("287082"));
+    QCOMPARE(error, Totp::Error::None);
+}
+
+void TotpTest::base32Validation()
+{
+    const QString prefix = "otpauth://totp/Test?secret=";
+    const QStringList valid = {"MY", "MY======", "MZXQ", "MZXQ====", "MZXW6", "MZXW6===",
+                               "MZXW6YQ", "MZXW6YQ=", "MZXW6YTB", "mzxw-6ytb"};
+    const QStringList invalid = {"M", "MZX", "MZXW6Y", "MZ", "MZ======", "MZXR",
+                                 "MZXW7", "MZXW6YR", "MY=", "MY=======", "MY=====A",
+                                 "M=Y======", "MZXW6YTB=", "========"};
+    for (const QString &secret : valid)
+        QVERIFY2(!Totp::code(prefix + secret, 59).isEmpty(), qPrintable(secret));
+    for (const QString &secret : invalid) {
+        Totp::Error error;
+        QVERIFY2(Totp::code(prefix + secret, 59, &error).isEmpty(), qPrintable(secret));
+        QCOMPARE(error, Totp::Error::InvalidSecret);
+    }
 }
 
 QTEST_APPLESS_MAIN(TotpTest)

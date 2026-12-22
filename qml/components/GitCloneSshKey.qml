@@ -29,7 +29,11 @@ Column {
     Component.onCompleted: {
         update();
     }
-    onVisibleChanged: if (visible) update()
+    onVisibleChanged: {
+        if (visible) {
+            update();
+        }
+    }
     spacing: units.gu(1)
 
     Text {
@@ -48,7 +52,7 @@ Column {
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         width: parent.width
-        placeholderText: "git@hostname:path/to/repository.git"
+        placeholderText: "<user>@<hostname>:path/to/repository.git"
         onTextChanged: repoUrlChanged(repoUrlInput.text)
     }
 
@@ -120,6 +124,7 @@ Column {
 
     Button {
         id: repoImportKnownHostsButton
+
         width: parent.width
         text: __knownHostsAvailable ? i18n.tr('Replace trusted SSH hosts') : i18n.tr('Import trusted SSH hosts')
     }
