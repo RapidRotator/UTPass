@@ -18,6 +18,20 @@ function clipboardValue(isTotp, otp, value) {
     return isTotp ? (otp || null) : value;
 }
 
+// Returns the entries whose name contains `filter` (case-insensitive).
+// An empty filter matches nothing, so the full list is never shown by default.
+function searchResults(names, filter) {
+    var ret = [];
+    if (!names || !filter || filter.trim() === "")
+        return ret;
+    var needle = filter.toUpperCase();
+    for (var i = 0; i < names.length; i++) {
+        if (names[i].toUpperCase().indexOf(needle) > -1)
+            ret.push(names[i]);
+    }
+    return ret;
+}
+
 var mask = "••••••••";
 
 // Text shown instead of a hidden line: its label followed by a mask, so the

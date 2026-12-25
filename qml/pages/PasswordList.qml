@@ -1,4 +1,5 @@
 import "../components"
+import "../components/passfields.js" as PassFields
 import "../dialogs"
 import Lomiri.Components 1.3
 import Lomiri.Components.Popups 1.3
@@ -14,22 +15,10 @@ Page {
     property var __passwords
     property string __text_error_description: null
 
-    function __searchPasswords(filter) {
-        var ret = [];
-        if (__passwords) {
-            for (var i = 0; i < __passwords.length; i++) {
-                if (__passwords[i].toUpperCase().indexOf(filter.toUpperCase()) > -1)
-                    ret.push(__passwords[i]);
-
-            }
-        }
-        return ret;
-    }
-
     function __searchUpdateModel() {
         const filter = passwordListHeader.searchBar.text;
         console.info("filter : %1".arg(filter));
-        var ret = __searchPasswords(filter);
+        var ret = PassFields.searchResults(__passwords, filter);
         passwordListSearch.model.clear();
         for (var i = 0; i < ret.length; i++) {
             if (ret[i])
@@ -213,6 +202,12 @@ Page {
         id: passwordListHeader
 
         searchBar.onTextChanged: searchTimer.restart()
+        searchBar.onVisibleChanged: {
+            if (!searchBar.visible)
+                searchBar.text = "";
+            searchTimer.stop();
+            __searchUpdateModel();
+        }
         leadingActionBar.height: units.gu(4)
         leadingActionBar.actions: [
             Action {

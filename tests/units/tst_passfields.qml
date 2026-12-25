@@ -43,5 +43,20 @@ TestCase {
         verify(text.indexOf("otpauth") === -1);
     }
 
+    function test_search_empty_filter_returns_nothing() {
+        var names = ["banks/ing", "mail/alice", "web"];
+        compare(PassFields.searchResults(names, "").length, 0);
+        compare(PassFields.searchResults(names, "   ").length, 0);
+        compare(PassFields.searchResults(names, undefined).length, 0);
+        compare(PassFields.searchResults(undefined, "ing").length, 0);
+    }
+
+    function test_search_matches_case_insensitive_substring() {
+        var names = ["banks/ing", "mail/alice", "web"];
+        compare(PassFields.searchResults(names, "ING").join(","), "banks/ing");
+        compare(PassFields.searchResults(names, "mail").join(","), "mail/alice");
+        compare(PassFields.searchResults(names, "zzz").length, 0);
+    }
+
     name: "passfields"
 }
